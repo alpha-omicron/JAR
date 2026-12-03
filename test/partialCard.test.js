@@ -25,6 +25,19 @@ const refreshed = refreshedCharacter({ character: edited }, {
 assert.strictEqual(refreshed.description, 'manual persona');
 assert.strictEqual(refreshed.scenario, 'manual scenario');
 assert.strictEqual(refreshed.avatarBase64, 'new avatar');
+const legacyChat = refreshedCharacter({ character: { ...edited, definitionSource: 'chat' } }, {
+  meta, avatarBase64: 'new avatar', greetingChat: chat,
+});
+assert.strictEqual(legacyChat.definitionSource, 'partial');
+assert.strictEqual(legacyChat.scenario, 'manual scenario');
+for (const changedMeta of [{ ...meta, allow_proxy: true }, { ...meta, showdefinition: true, personality: 'public' }]) {
+  const changed = refreshedCharacter({ character: edited }, { meta: changedMeta, avatarBase64: '', greetingChat: chat });
+  assert.strictEqual(changed.definitionSource, 'partial');
+  assert.strictEqual(changed.scenario, 'manual scenario');
+}
+assert.strictEqual(refreshedCharacter({ character: { ...edited, definitionSource: 'reconstructed' } }, {
+  meta, avatarBase64: '', greetingChat: chat,
+}).definitionSource, 'reconstructed');
 assert.strictEqual(buildPartialCharacter(meta, '', null).firstMessage, 'catalog greeting');
 
 const shiftedChat = { character: { first_message: 'primary', first_messages: [null, 'alt 1', 'alt 2'] } };

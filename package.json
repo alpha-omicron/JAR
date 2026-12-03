@@ -10,6 +10,7 @@
     "start": "node src/index.js",
     "test:separate": "node test/separate.test.js",
     "test:chat-export": "node test/chatExport.test.js",
+    "test:chat-import": "node test/chatImport.test.js",
     "test:probe-capture": "node test/probeCapture.test.js",
     "test:capture-response": "node test/captureResponse.test.js",
     "test:proxy-permission": "node test/proxyPermission.test.js",

@@ -22,7 +22,7 @@ const {
   sendMessage, parseCharacterId, createChat, deleteChat, freshGreetingMessageIds, fetchCharacter, fetchChat, fetchCharacterChats, fetchMyProfile, authedFetch,
 } = require('./autotrigger');
 const { fetchPublicLorebooks, publicEntryContents, contentHash, scriptSourceHash } = require('./publiclore');
-const { restoreMacros, restoreCharacterMacros } = require('./macros');
+const { restoreMacros } = require('./macros');
 const { enterExtractionMode, restoreProfile } = require('./profile');
 const { createMacroCapturePersona, deletePersona } = require('./personas');
 const { allowsProxy } = require('./proxyPermission');
@@ -657,25 +657,6 @@ function buildPartialCharacter(meta, avatarBase64, chat, existing = {}) {
   };
 }
 
-/** Build a card from the character definition embedded in a chat archive. */
-function buildChatCharacter(chat) {
-  const meta = (chat && chat.character) || {};
-  const greetings = collectGreetings(meta, '');
-  return restoreCharacterMacros({
-    name: meta.name || meta.chat_name || '',
-    avatarBase64: '',
-    description: String(meta.personality || meta.description || '').trim(),
-    personality: '',
-    scenario: String(meta.scenario || '').trim(),
-    firstMessage: greetings[0] || '',
-    alternateGreetings: greetings.slice(1),
-    exampleMessages: String(meta.example_dialogs || '').trim(),
-    creatorNotes: String(meta.description || '').trim(),
-    tags: Array.isArray(meta.custom_tags) ? meta.custom_tags : [],
-    definitionSource: 'chat',
-  }, macroOptions(null, meta));
-}
-
 function macroOptions(payload, meta, userName = '') {
   return {
     charNames: [
@@ -869,7 +850,7 @@ function assembleResult(
 }
 
 /** Fetch the catalog-facing character data without generating a chat prompt. */
-async function inspectCharacter(charUrl, characterId) {
+async function inspectCharacter(charUrl, characterId, existingChat = null) {
   return browser.withBrowser(async (ctx) => {
     await requireLogin(ctx);
     const pages = ctx.pages();
@@ -880,9 +861,9 @@ async function inspectCharacter(charUrl, characterId) {
     const meta = await fetchCharacter(page, characterId);
     if (!meta) throw new Error('could not read character metadata');
     const ctxParts = buildContextParts(meta);
-    let greetingChat = null;
+    let greetingChat = existingChat;
     let greetingError = '';
-    if (meta && !isCardPublic(meta) && !allowsProxy(meta)) {
+    if (!greetingChat && meta && !isCardPublic(meta) && !allowsProxy(meta)) {
       let chatId;
       try {
         chatId = await createChat(page, characterId);
@@ -927,6 +908,12 @@ async function inspectCharacter(charUrl, characterId) {
 }
 
 function refreshedCharacter(rec, out) {
+  const existing = rec.character || {};
+  // A refresh must not replace the user's partial-card edits if visibility or
+  // proxy settings have changed since the card was created.
+  if (existing.definitionSource === 'partial') {
+    return buildPartialCharacter(out.meta, out.avatarBase64, out.greetingChat, existing);
+  }
   if (isCardPublic(out.meta)) {
     return buildPublicCharacter(out.meta, out.avatarBase64 || (rec.character && rec.character.avatarBase64) || rec.avatarBase64);
   }
@@ -934,16 +921,15 @@ function refreshedCharacter(rec, out) {
   // A catalog refresh cannot recover a hidden definition. Keep a prior prompt- or
   // chat-derived card visible until the user explicitly re-extracts it, but update
   // the safe catalog fields that accompany it.
-  const existing = rec.character || {};
+  if (!allowsProxy(out.meta) && existing.definitionSource !== 'reconstructed') {
+    return buildPartialCharacter(out.meta, out.avatarBase64, out.greetingChat, existing);
+  }
   if (existing.definitionSource === 'reconstructed' || existing.definitionSource === 'chat') {
     return {
       ...existing,
       name: (out.meta && out.meta.name) || existing.name || '',
       avatarBase64: out.avatarBase64 || existing.avatarBase64 || '',
     };
-  }
-  if (!allowsProxy(out.meta)) {
-    return buildPartialCharacter(out.meta, out.avatarBase64, out.greetingChat, existing);
   }
   return {
     name: (out.meta && out.meta.name) || '',
@@ -1259,16 +1245,20 @@ app.post('/api/chat-import', async (req, res) => {
     if (rec) {
       rec = store.attachConversation(rec.id, conversation);
     } else {
-      const character = buildChatCharacter(chat);
+      const url = `https://janitorai.com/characters/${characterId}`;
+      const out = await inspectCharacter(url, characterId, chat);
+      const character = refreshedCharacter({}, out);
       rec = store.saveInspection({
-        url: `https://janitorai.com/characters/${characterId}`,
+        url,
         source: 'chat',
         characterId,
-        characterName: character.name,
-        meta,
-        context: buildContextParts(meta),
+        characterName: (out.meta && out.meta.name) || character.name,
+        meta: out.meta,
+        context: out.ctxParts,
+        publicLorebooks: out.publicLorebooks,
+        avatarBase64: out.avatarBase64,
         character,
-        cardPublic: true,
+        cardPublic: isCardPublic(out.meta),
         conversations: [conversation],
       });
     }
