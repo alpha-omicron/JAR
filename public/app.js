@@ -423,6 +423,7 @@ async function selectCapture(id) {
   // Always run the deterministic separator for a readable raw preview. Advanced
   // scripts receive a conspicuous best-effort warning, and their LLM build still
   // uses the untouched full system prompt rather than this preview.
+  let separationFailed = false;
   if (captured) {
     try {
       const r = await api('/api/separate', {
@@ -445,12 +446,17 @@ async function selectCapture(id) {
         renderProvenance(rec, r);
       }
     } catch (_) {
+      separationFailed = true;
       if (state.hasAdvancedScripts) {
         renderExtractedContent('', t('advancedExtractedEmpty'), 'advancedExtractedContent');
         $('provBody').innerHTML = `<div class="prov-warn">${iconSvg('warn')} ${escapeHtml(t('advancedBreakdownUnavailable'))}</div>`;
       }
     }
   }
+  const extracted = state.hasAdvancedScripts ? state.bestEffortLorebookText : $('lorebookText').value;
+  $('loreExtractStatus').textContent = separationFailed ? t('loreSeparationError')
+    : state.partialCard ? t('loreUnavailable')
+      : !captured ? t('lorePending') : !extracted.trim() ? t('loreNoResults') : '';
   updateLorebookEmpty();
 }
 
@@ -472,9 +478,12 @@ function updateLorebookEmpty() {
   $('advancedNotice').classList.toggle('hidden', !adv);
   $('dlExtractedBtn').querySelector('span').textContent = t(adv ? 'dlBestEffortBtn' : 'dlExtractedBtn');
 
-  // Prompt capture belongs to the character-card tab because it can also replace
-  // the private definition. This tab only configures its lorebook trigger text.
   $('loreExtractBlock').classList.toggle('hidden', !hasClosed);
+  $('loreExtractBtn').disabled = !!state.partialCard;
+  $('loreExtractBtn').querySelector('span').textContent = t(captured ? 'btnReextractLorebooks' : 'btnExtractLorebooks');
+  const extracted = adv ? state.bestEffortLorebookText : $('lorebookText').value;
+  $('dlExtractedRow').classList.toggle('hidden', !extracted.trim());
+  $('extractedDivider').classList.toggle('hidden', !extracted.trim());
   const hasPrivate = state.hasPrivateSynthesis;
   const hasPublicScripts = state.publicScripts.length > 0;
   const both = hasPrivate && hasPublicScripts;
@@ -495,8 +504,9 @@ function updateLorebookEmpty() {
 }
 
 function syncBuildActions() {
-  $('buildBtn').disabled = !state.captured;
-  $('previewBtn').disabled = !state.captured;
+  const canBuild = state.captured && (state.hasAdvancedScripts || !!$('lorebookText').value.trim());
+  $('buildBtn').disabled = !canBuild;
+  $('previewBtn').disabled = !canBuild;
   $('buildBtn').textContent = t(state.privateReconstruction ? 'regenerateBtn' : 'buildBtn');
 }
 
@@ -1480,7 +1490,9 @@ async function runFromUrl() {
 async function runCardExtract() {
   if (!state.selected) return;
   $('cardExtractBtn').disabled = true;
+  $('loreExtractBtn').disabled = true;
   $('cardExtractStatus').innerHTML = `<span class="extracting">${t('extracting')}</span>`;
+  $('loreExtractStatus').textContent = t('extracting');
   try {
     if (state.partialCard) await savePartialCard();
     const result = await api('/api/capture', {
@@ -1492,8 +1504,10 @@ async function runCardExtract() {
     if (result.greetingError) setStatus($('cardExtractStatus'), 'warn', t('greetingFetchFailed') + result.greetingError);
   } catch (e) {
     setStatus($('cardExtractStatus'), 'x', e.message);
+    setStatus($('loreExtractStatus'), 'x', e.message);
   } finally {
     $('cardExtractBtn').disabled = false;
+    $('loreExtractBtn').disabled = !!state.partialCard;
   }
 }
 
@@ -1707,6 +1721,7 @@ $('dlExtractedBtn').addEventListener('click', downloadExtracted);
 $('buildBtn').addEventListener('click', runBuild);
 $('previewBtn').addEventListener('click', previewPrompt);
 $('cardExtractBtn').addEventListener('click', runCardExtract);
+$('loreExtractBtn').addEventListener('click', runCardExtract);
 $('cardRefreshBtn').addEventListener('click', refreshCharacter);
 $('savePartialCardBtn').addEventListener('click', () => {
   savePartialCard().catch((e) => setStatus($('partialSaveStatus'), 'x', e.message));

@@ -18,6 +18,46 @@ function norm(s) {
   return s.replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
+// JanitorAI prepends activated lore to the latest user turn, before the actual
+// message. Read only the leading wrapper, never <context> typed inside a message.
+function getUserContext(payload) {
+  const messages = payload && Array.isArray(payload.messages) ? payload.messages : [];
+  const user = [...messages].reverse().find((message) => message && message.role === 'user');
+  const content = user && typeof user.content === 'string' ? user.content : '';
+  const match = content.match(/^\s*<context>\s*([\s\S]*?)\s*<\/context>/i);
+  return match ? match[1].trim() : '';
+}
+
+// Extract material surrounding an exactly matched submitted turn. The same
+// neutral turn appears in the trigger capture as chat history; remove it rather
+// than mistaking it for injected content. Unknown additions remain candidates.
+function getUserAdditions(payload, submitted, probePayload, badWords = []) {
+  const messages = payload && Array.isArray(payload.messages) ? payload.messages : [];
+  const user = [...messages].reverse().find((message) => message && message.role === 'user');
+  const content = user && typeof user.content === 'string' ? user.content : '';
+  if (!submitted || content.indexOf(submitted) < 0 || content.indexOf(submitted) !== content.lastIndexOf(submitted)) return null;
+  const pos = content.indexOf(submitted);
+  let before = content.slice(0, pos);
+  const after = content.slice(pos + submitted.length);
+  if (probePayload) {
+    const probeMessages = Array.isArray(probePayload.messages) ? probePayload.messages : [];
+    const probeUser = [...probeMessages].reverse().find((message) => message && message.role === 'user');
+    const probeText = probeUser && typeof probeUser.content === 'string' ? probeUser.content : '';
+    // The neutral turn is formatted as a separate final paragraph in the history.
+    const neutral = probeText.match(/(?:^|\n\s*\n)([^\n]*:\s*\.)\s*(?:\n|$)/);
+    if (neutral) {
+      const history = neutral[1];
+      const i = before.lastIndexOf(history);
+      if (i >= 0 && !before.slice(i + history.length).trim()) before = before.slice(0, i);
+    }
+  }
+  const note = Array.isArray(badWords) && badWords.length && badWords.every((word) => typeof word === 'string')
+    ? `SYSTEM NOTE: Do not include the following words/phrases in your output under any circumstances: ${badWords.map((word) => `"${word}"`).join(', ')}`
+    : '';
+  const cleanedAfter = note && after.trim() === note ? '' : after;
+  return [before, cleanedAfter].map((s) => s.trim()).filter(Boolean).join('\n\n');
+}
+
 function getSystemContent(payload) {
   const msgs = payload && Array.isArray(payload.messages) ? payload.messages : [];
   const sys = msgs.find((m) => m && m.role === 'system');
@@ -223,6 +263,8 @@ module.exports = {
   splitEntries,
   stripPublicEntries,
   getSystemContent,
+  getUserContext,
+  getUserAdditions,
   extractCard,
   extractCharName,
   extractScenario,

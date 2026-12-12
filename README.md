@@ -70,7 +70,7 @@ The program does not collect or store your login credentials — it only reads t
 
 3. **Extract a private card** — if the character definition is hidden, click **extract card** in the *character card* tab. The tool creates a chat, sends a probe, and captures the assembled prompt. If the character disallows proxies, JAR instead shows an incomplete editable card with public details and available greetings. It creates and deletes a temporary chat to retrieve greetings without generating a response. Fill in missing fields manually, save edits locally, and download the card; private definitions and closed lorebooks cannot be captured through the proxy method in this case.
 
-4. **Extract a closed lorebook** — click **extract** in the *lorebook* tab. Sends the selected context to trigger lorebook entries on Janitor servers. Then, those entries are intercepted. Click "build lorebook" and select context to send these entries to an LLM of choice to reconstruct a lorebook.
+4. **Extract a closed lorebook** — in the *lorebook* tab, choose trigger text or enter likely keywords, then click **extract closed lorebooks**. Download the recovered text, or click **build lorebook** to reconstruct entries and activation keys with an LLM. Only activated entries can be recovered, so try different keywords if the result is empty.
 
 5. **Import or export a conversation** — in the sidebar's **conversation export** section, paste a JanitorAI chat or message URL containing `/chats/<id>`. Click **create / link character** to create the associated character record (or add the chat to an existing record). Its **conversations** tab can also **find all account conversations** for that exact character, and exports any linked chat as raw `.json` or SillyTavern `.jsonl`. The JSONL keeps alternate Janitor replies as SillyTavern swipes.
 
@@ -82,7 +82,7 @@ JanitorAI uses Cloudflare to protect against automation. JAR launches a **full b
 
 **Private Character card extraction** — JAR creates a dummy proxy preset, sends a message in the chat, and intercepts the `generateAlpha` response: the assembled prompt that contains the character card wrapped in tags.
 
-**Private lorebook extraction** — closed lorebooks are processed on the JanitorAI server. Fully extracting them in their original form is impossible. As a workaround, JAR sends the character card, its catalog description, and the first message into the chat. This text reaches the JanitorAI server, where it triggers lorebook entries. The server injects those entries into the prompt. JAR intercepts the `generateAlpha` response and isolates the lorebook entries, discarding everything else.
+**Private lorebook extraction** — closed lorebooks are processed on the JanitorAI server, so their original entries and trigger keys cannot be fully recovered. JAR sends selected character context and keywords in a temporary chat, then captures activated entries from the resulting prompt. Results depend on which entries are activated and may not include the entire lorebook.
 
 **Public lorebooks and characters** — These are public and are downloaded directly from /hampter/characters endpoint. When a character has both public and closed lorebooks, the public entry text is automatically subtracted from the captured prompt before extraction, leaving only the closed entries.
 

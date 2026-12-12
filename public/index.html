@@ -250,7 +250,9 @@
           <!-- On-demand closed-lorebook extraction (runs generateAlpha) -->
           <div id="loreExtractBlock" class="block extract-bar hidden">
             <h3 data-i18n="loreTriggerSettingsTitle">closed-lorebook trigger settings</h3>
-            <p class="hint" data-i18n="loreTriggerSettingsHint">choose text to send in the extraction chat; run extraction from the character-card tab.</p>
+            <p class="hint" data-i18n="loreTriggerSettingsHint">Choose likely keywords, then extract. Only entries activated during capture can be recovered.</p>
+            <button id="loreExtractBtn" class="primary"><span data-i18n="btnExtractLorebooks">extract closed lorebooks</span></button>
+            <p id="loreExtractStatus" class="hint" role="status"></p>
             <h4 data-i18n="triggerSourcesTitle">trigger text sent to JanitorAI</h4>
             <div class="context-sources" id="triggerSources">
               <div class="ctx-block" data-ctx="card">

@@ -153,6 +153,7 @@ async function enterExtractionMode(page) {
     selectedProxyConfigId: originalSelectedId,
     source: originalSource,
     generationSettings: originalGen,
+    badWords: Array.isArray(settings.bad_words) ? settings.bad_words : [],
     dummyServerId,
     dummyClientId: dummy.client_id,
   };

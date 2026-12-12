@@ -8,7 +8,7 @@ const express = require('express');
 
 const store = require('./captureStore');
 const {
-  separate, splitEntries, getSystemContent,
+  separate, splitEntries, getSystemContent, getUserContext, getUserAdditions, stripPublicEntries,
   extractCard, extractCharName, extractScenario, extractExample, extractFirstMessage,
 } = require('./separate');
 const {
@@ -179,7 +179,7 @@ async function runAutoTrigger(page, extraTriggerText = '', includeCard = true) {
   const fullCap = await fullWait;
   console.log('[capture] lorebook trigger captured');
 
-  return { card, probeCap: dotCap, fullCap };
+  return { card, probeCap: dotCap, fullCap, triggerText };
 }
 
 function lorebookNames(rec) {
@@ -797,7 +797,25 @@ function assembleResult(
   // it over account-profile metadata whenever it is available.
   const resolvedUserName = inferMacroUserName(meta, fullCap.payload) || macroUserName;
   const macros = macroOptions(fullCap.payload, meta, resolvedUserName);
-  const separatedLorebook = restoreMacros(sep.lorebookText, macros);
+  const additions = fullCap.triggerText ? getUserAdditions(fullCap.payload, fullCap.triggerText, probePayload, fullCap.badWords) : null;
+  const triggerContext = additions === null ? getUserContext(fullCap.payload)
+    : additions.replace(/^\s*<context>\s*([\s\S]*?)\s*<\/context>\s*$/i, '$1');
+  const neutralText = macroUserName ? `${macroUserName}: .` : '';
+  const probeAdditions = neutralText ? getUserAdditions(probePayload, neutralText, null, fullCap.badWords) : null;
+  const probeContext = probeAdditions === null ? getUserContext(probePayload)
+    : probeAdditions.replace(/^\s*<context>\s*([\s\S]*?)\s*<\/context>\s*$/i, '$1');
+  const contexts = [triggerContext, probeContext]
+    .map((text) => restoreMacros(stripPublicEntries(text, publicContents).out.trim(), macros))
+    .filter(Boolean);
+  const contextBlocks = [];
+  for (const context of contexts) {
+    for (const block of splitEntries(context)) {
+      if (!contextBlocks.some((existing) => existing.includes(block)) && !sep.lorebookText.includes(block)) {
+        contextBlocks.push(block);
+      }
+    }
+  }
+  const separatedLorebook = [restoreMacros(sep.lorebookText, macros), ...contextBlocks].filter(Boolean).join('\n\n');
   const fieldInjections = scanInjectedFields({
     capture: restoredPromptFields(fullCap.payload, macros),
     probe: probePayload ? restoredPromptFields(probePayload, macros) : null,
@@ -1124,13 +1142,15 @@ app.post('/api/capture', async (req, res) => {
         // Attach the upcoming generateAlpha capture to THIS inspected record.
         pendingCaptureId = rec.id;
         browser.setNextMessageExclusions(greetingIds);
-        const { card, probeCap, fullCap } = await runAutoTrigger(
+        const { card, probeCap, fullCap, triggerText } = await runAutoTrigger(
           page, trigger.text, trigger.includeCard,
         );
+        fullCap.triggerText = triggerText;
+        fullCap.badWords = profileSnapshot ? profileSnapshot.badWords : [];
         const result = assembleResult(
           fullCap, probeCap.payload, card, rec.context, meta, avatarBase64, publicContents, extractionChat, macroUserName,
         );
-        store.attachProbePayload(rec.id, probeCap.payload);
+        store.attachProbePayload(rec.id, probeCap.payload, triggerText, fullCap.badWords);
         if (result.macroUserName) store.attachMacroUserName(rec.id, result.macroUserName);
         console.log(`[capture] neutral probe stored with ${rec.id}`);
         store.attachCardData(fullCap.id, result.character);

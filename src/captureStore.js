@@ -141,6 +141,8 @@ function attachPayload(id, payload, source) {
   const rec = get(id);
   if (!rec) return null;
   rec.payload = payload;
+  delete rec.triggerText;
+  delete rec.badWords;
   // A new triggered prompt can contain different closed-lorebook content, so a
   // prior private reconstruction is no longer an export of the current source.
   delete rec.privateLorebookReconstruction;
@@ -156,10 +158,12 @@ function attachPayload(id, payload, source) {
  * It is retained alongside the triggered payload so private card reconstruction
  * can use the unmodified character fields on later reloads and retries.
  */
-function attachProbePayload(id, probePayload) {
+function attachProbePayload(id, probePayload, triggerText, badWords) {
   const rec = get(id);
   if (!rec) return false;
   rec.probePayload = probePayload || null;
+  if (triggerText) rec.triggerText = triggerText;
+  if (Array.isArray(badWords)) rec.badWords = badWords;
   fs.writeFileSync(fileFor(id), JSON.stringify(rec, null, 2), 'utf8');
   return true;
 }

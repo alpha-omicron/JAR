@@ -15,6 +15,7 @@
     "test:capture-response": "node test/captureResponse.test.js",
     "test:proxy-permission": "node test/proxyPermission.test.js",
     "test:field-diff": "node test/fieldDiff.test.js",
+    "test:lore-context": "node test/loreContext.test.js",
     "test:build-context": "node test/buildContext.test.js",
     "test:probe-exclusion": "node test/probeExclusion.test.js",
     "test:greeting-recovery": "node test/greetingRecovery.test.js",
