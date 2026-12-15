@@ -612,7 +612,7 @@ function buildPublicCharacter(meta, avatarBase64) {
   // verbatim. In particular, a character name appearing as ordinary prose must
   // not be mistaken for an expanded {{char}} macro.
   return {
-    name: (meta && meta.name) || '',
+    name: (meta && (meta.chat_name || meta.name)) || '',
     avatarBase64: avatarBase64 || '',
     description: String((meta && meta.personality) || '').trim(),
     personality: '',
@@ -642,7 +642,7 @@ function buildPartialCharacter(meta, avatarBase64, chat, existing = {}) {
     && savedGreetings.length > 0 && savedGreetings.length === greetings.length - 1
     && savedGreetings.every((greeting, index) => greeting.trim() === greetings[index + 1]);
   return {
-    name: existing.name || (meta && meta.name) || '',
+    name: existing.name || (meta && (meta.chat_name || meta.name)) || '',
     avatarBase64: avatarBase64 || existing.avatarBase64 || '',
     description: existing.description || '',
     personality: existing.personality || '',
@@ -841,7 +841,7 @@ function assembleResult(
   // Public definition → take the real fields verbatim; otherwise reconstruct the
   // card from the leaked generateAlpha prompt. `definitionSource` tells the UI.
   const rawCharacter = isCardPublic(meta) ? buildPublicCharacter(meta, avatarBase64) : {
-    name: extractCharName(payload) || (meta && meta.name) || '',
+    name: extractCharName(payload) || (meta && (meta.chat_name || meta.name)) || '',
     avatarBase64: avatarBase64 || '',
     description: extractCard(payload) || card || '',
     personality: '',
@@ -945,12 +945,12 @@ function refreshedCharacter(rec, out) {
   if (existing.definitionSource === 'reconstructed' || existing.definitionSource === 'chat') {
     return {
       ...existing,
-      name: (out.meta && out.meta.name) || existing.name || '',
+      name: existing.name || (out.meta && (out.meta.chat_name || out.meta.name)) || '',
       avatarBase64: out.avatarBase64 || existing.avatarBase64 || '',
     };
   }
   return {
-    name: (out.meta && out.meta.name) || '',
+    name: (out.meta && (out.meta.chat_name || out.meta.name)) || '',
     avatarBase64: out.avatarBase64 || '',
     definitionSource: 'pending',
   };
@@ -979,7 +979,7 @@ app.post('/api/inspect', async (req, res) => {
     const character = cardPublic
       ? buildPublicCharacter(out.meta, out.avatarBase64)
       : !allowsProxy(out.meta) ? buildPartialCharacter(out.meta, out.avatarBase64, out.greetingChat) : {
-        name: (out.meta && out.meta.name) || '',
+        name: (out.meta && (out.meta.chat_name || out.meta.name)) || '',
         avatarBase64: out.avatarBase64 || '',
         definitionSource: 'pending',
       };
@@ -987,7 +987,7 @@ app.post('/api/inspect', async (req, res) => {
     const rec = store.saveInspection({
       url: charUrl,
       characterId,
-      characterName: (out.meta && out.meta.name) || '',
+      characterName: (out.meta && (out.meta.name || out.meta.chat_name)) || '',
       meta: out.meta,
       context: out.ctxParts,
       publicLorebooks: out.publicLorebooks,
@@ -1023,7 +1023,7 @@ app.post('/api/captures/:id/refresh', async (req, res) => {
     const updated = store.refreshInspection(rec.id, {
       url: charUrl,
       characterId,
-      characterName: (out.meta && out.meta.name) || rec.characterName,
+      characterName: (out.meta && (out.meta.name || out.meta.chat_name)) || rec.characterName,
       meta: out.meta,
       context: out.ctxParts,
       publicLorebooks: out.publicLorebooks,
@@ -1054,7 +1054,7 @@ app.post('/api/capture', async (req, res) => {
       const out = await inspectCharacter(rec.url, characterId);
       const updated = store.refreshInspection(rec.id, {
         ...out, url: rec.url, characterId,
-        characterName: (out.meta && out.meta.name) || rec.characterName,
+        characterName: (out.meta && (out.meta.name || out.meta.chat_name)) || rec.characterName,
         context: out.ctxParts, cardPublic: isCardPublic(out.meta),
         character: refreshedCharacter(rec, out),
       });
@@ -1272,7 +1272,7 @@ app.post('/api/chat-import', async (req, res) => {
         url,
         source: 'chat',
         characterId,
-        characterName: (out.meta && out.meta.name) || character.name,
+        characterName: (out.meta && (out.meta.name || out.meta.chat_name)) || character.name,
         meta: out.meta,
         context: out.ctxParts,
         publicLorebooks: out.publicLorebooks,

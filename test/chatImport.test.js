@@ -11,7 +11,7 @@ const chat = {
   chat: { id: '123', character_id: id },
   character: { id, name: 'Alice', first_message: 'primary', first_messages: ['primary', 'alternate'] },
 };
-let meta = { id, name: 'Alice', allow_proxy: false, showdefinition: false, description: 'Public bio' };
+let meta = { id, name: 'Alice display', chat_name: 'Alice', allow_proxy: false, showdefinition: false, description: 'Public bio' };
 let saved;
 const page = { url: () => 'https://janitorai.com/', goto: async () => {} };
 capture.BrowserManager.prototype.withBrowser = async (fn) => fn({ pages: () => [page] });
@@ -42,6 +42,7 @@ const { app } = require('../src/index');
     await run();
     assert.strictEqual(saved.cardPublic, false);
     assert.strictEqual(saved.character.definitionSource, 'partial');
+    assert.strictEqual(saved.character.name, 'Alice');
     assert.strictEqual(saved.character.firstMessage, 'primary');
     assert.deepStrictEqual(saved.character.alternateGreetings, ['alternate']);
     assert.strictEqual(saved.character.creatorNotes, 'Public bio');
@@ -57,6 +58,16 @@ const { app } = require('../src/index');
     await run();
     assert.strictEqual(saved.cardPublic, true);
     assert.strictEqual(saved.character.description, 'public persona');
+    assert.strictEqual(saved.character.name, 'Alice');
+
+    meta = { ...meta, name: '', chat_name: 'Chat only' };
+    await run();
+    assert.strictEqual(saved.characterName, 'Chat only');
+    assert.strictEqual(saved.character.name, 'Chat only');
+    meta = { ...meta, name: 'Display only', chat_name: '' };
+    await run();
+    assert.strictEqual(saved.characterName, 'Display only');
+    assert.strictEqual(saved.character.name, 'Display only');
     console.log('chat import tests passed');
   } finally {
     await new Promise((resolve) => server.close(resolve));

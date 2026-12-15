@@ -2,9 +2,6 @@
 
 const { randomUUID } = require('crypto');
 
-const DEFAULT_USER_AVATAR = '/thumbnail?type=persona&file=user-default.png';
-const DEFAULT_CHARACTER_AVATAR = '/thumbnail?type=avatar&file=Jake.png';
-
 /** Pull a numeric JanitorAI chat id from a chat URL or an id pasted by itself. */
 function parseChatId(input) {
   const value = String(input || '').trim();
@@ -44,12 +41,13 @@ function parseMetadata(value) {
 
 function chatNames(root, profile) {
   const character = root && root.character ? root.character : {};
+  const chat = root && root.chat || {};
   const personas = Array.isArray(root && root.personas) ? root.personas : [];
-  const defaultPersona = personas.find((persona) => persona && persona.is_default) || personas[0] || {};
-  const userName = text(root && root.persona_name || defaultPersona.name
-    || profile && (profile.username || profile.user_name || profile.name) || 'User');
+  const persona = personas.find((item) => item && chat.persona_id != null && String(item.id) === String(chat.persona_id));
+  const userName = text(chat.persona_name || (chat.persona && chat.persona.name) || root && root.persona_name
+    || persona && persona.name || profile && (profile.username || profile.user_name || profile.name) || 'User');
   return {
-    characterName: text(character.name || character.chat_name || character.character_name || 'Character'),
+    characterName: text(character.chat_name || character.name || character.character_name || 'Character'),
     fullName: text(character.name || character.full_name || character.character_name || character.chat_name || 'Character'),
     userName,
   };
@@ -89,7 +87,6 @@ function botRecord(messages, names) {
     })),
     gen_started: sendDate,
     gen_finished: sendDate,
-    force_avatar: DEFAULT_CHARACTER_AVATAR,
   };
 }
 
@@ -101,7 +98,6 @@ function userRecord(message, names) {
     send_date: isoDate(message.created_at),
     mes: text(message.message).trim(),
     extra: { isSmallSys: false, token_count: tokenCount(message.message), reasoning: '' },
-    force_avatar: DEFAULT_USER_AVATAR,
   };
 }
 

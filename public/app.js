@@ -337,14 +337,28 @@ async function selectCapture(id) {
   fillContextBlocks('useSources', state.contextParts);
 
   const charEl = $('metaChar');
+  const displayName = rec.meta && rec.meta.name;
+  const originalChatName = rec.meta && rec.meta.chat_name;
+  const fallbackName = rec.characterName || rec.characterId || t('chatNameUnavailable');
+  const shownDisplayName = displayName || originalChatName || fallbackName;
+  const displayHint = !displayName && originalChatName ? ` (${t('inferredFromChatName')})` : '';
   if (rec.characterId) {
     const charUrl = rec.source === 'saucepan'
       ? (rec.url || `https://saucepan.ai/companion/${rec.characterId}`)
       : `https://janitorai.com/characters/${rec.characterId}`;
-    charEl.innerHTML = `${t('charLabel')}: <a href="${escapeHtml(charUrl)}" target="_blank" rel="noopener">${escapeHtml(rec.characterName || rec.characterId)}</a>`;
+    charEl.innerHTML = `${t('displayNameLabel')}: <a href="${escapeHtml(charUrl)}" target="_blank" rel="noopener">${escapeHtml(shownDisplayName)}</a>${escapeHtml(displayHint)}`;
   } else {
-    charEl.textContent = rec.characterName || '(unknown)';
+    charEl.textContent = `${t('displayNameLabel')}: ${shownDisplayName}${displayHint}`;
   }
+  $('charDisplayName').value = shownDisplayName;
+  const displayNameHint = $('charDisplayNameHint');
+  displayNameHint.textContent = displayHint.trim().replace(/^\(|\)$/g, '');
+  displayNameHint.classList.toggle('hidden', !displayHint);
+  const nameHint = $('charNameHint');
+  const inferredName = rec.source !== 'saucepan' && !originalChatName && displayName
+    && rec.character && rec.character.name === displayName;
+  nameHint.textContent = inferredName ? t('inferredFromDisplayName') : '';
+  nameHint.classList.toggle('hidden', !inferredName);
   $('metaTime').textContent = fmtTime(rec.ts);
 
   // A record is "captured" once the generateAlpha payload is attached. Before

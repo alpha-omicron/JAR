@@ -28,6 +28,18 @@ assert.strictEqual(out.sourceMessageCount, 4);
 assert.strictEqual(lines.length, 4); // metadata, greeting, user turn, swipe turn
 assert.strictEqual(lines[0].chat_metadata.imported_from, 'janitorai');
 assert.strictEqual(lines[1].mes, 'Hello, {{user}}!');
+assert.strictEqual(lines[1].name, 'Char');
+assert.strictEqual(lines[2].name, 'Alex');
 assert.strictEqual(lines[2].is_user, true);
+assert.ok(!('force_avatar' in lines[1]));
+assert.ok(!('force_avatar' in lines[2]));
 assert.deepStrictEqual(lines[3].swipes, ['Second reply', 'First reply']);
+const matched = toJsonl({ ...source, chat: { persona_id: 2 }, personas: [
+  { id: 1, name: 'Default', is_default: true }, { id: 2, name: 'Selected' },
+] }, { username: 'Account' });
+assert.strictEqual(matched.names.userName, 'Selected');
+const unknown = toJsonl({ ...source, chat: { persona_id: 3 }, personas: [
+  { id: 1, name: 'Default', is_default: true },
+] }, { username: 'Account' });
+assert.strictEqual(unknown.names.userName, 'Account');
 console.log('chatExport tests passed');

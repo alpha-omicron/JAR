@@ -182,8 +182,13 @@
             <div class="char-grid">
               <div class="char-header">
                 <div class="char-name-wrap full-width">
-                  <label class="muted" data-i18n="lblName">name</label>
+                  <label class="muted" for="charName" data-i18n="lblName">character name</label>
+                  <span class="muted" data-i18n="cardNameHint">Also known as the chat name; used in character card exports.</span>
                   <input id="charName" type="text" data-i18n-ph="phCharName" placeholder="Character Name…" />
+                  <span id="charNameHint" class="muted hidden"></span>
+                  <label class="muted" for="charDisplayName" data-i18n="displayNameReadOnly">display name (read-only)</label>
+                  <input id="charDisplayName" type="text" readonly />
+                  <span id="charDisplayNameHint" class="muted hidden"></span>
                 </div>
               </div>
               <label class="muted" data-i18n="lblDesc">description / persona</label>
